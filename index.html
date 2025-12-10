@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>冷凍蓄冷材 使用管理 PLUS（KEYPAD）</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      margin: 0; padding: 16px; background: #f5f5f5;
+    }
+    h1 { font-size: 18px; margin-bottom: 10px; }
+
+    .card {
+      background: #fff; border-radius: 8px; padding: 12px;
+      margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    label { font-size: 13px; margin-top: 8px; display: block; }
+
+    input, button {
+      width: 100%; padding: 8px; font-size: 14px; margin-top: 4px;
+      border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box;
+    }
+
+    button.primary { background:#007bff; color:#fff; border:none; }
+    button.secondary { background:#e0e0e0; border:none; }
+    button:disabled { opacity:0.5; }
+
+    .row { display:flex; gap:6px; }
+    .row > div { flex:1; }
+
+    .unit-row {
+      display:flex; font-size:11px; color:#666; text-align:center;
+    }
+    .unit-row > div { flex:1; }
+
+    .summary {
+      background:#f8f9fa; border:1px solid #ddd; border-radius:6px;
+      padding:8px; font-size:13px; margin-top:10px;
+    }
+    .summary-line { display:flex; justify-content:space-between; margin-top:4px; }
+    .summary-carry {
+      margin-top:6px; font-weight:bold; color:#444;
+      display:flex; justify-content:space-between;
+    }
+    .summary-total {
+      background:#fff3cd; margin-top:8px; padding:6px; border-radius:6px;
+      font-weight:bold; color:#856404; display:flex; justify-content:space-between;
+    }
+
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:720px; }
+    th, td { border-bottom:1px solid #eee; padding:4px; text-align:right; white-space:nowrap; }
+    th:first-child, td:first-child { text-align:left; }
+    .today-row { background:#fff9d9; }
+    .total-col { font-weight:bold; color:#cc7a00; }
+
+    .alert {
+      background:#fff4f4; border:1px solid #f3b7b7; color:#b30000;
+      border-radius:6px; padding:6px; font-size:12px; margin-top:6px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>冷凍蓄冷材 使用管理 PLUS（KEYPAD）</h1>
+
+<div class="card">
+  <!-- 日付（縦並び） -->
+  <label for="dateInput">日付</label>
+  <input type="date" id="dateInput">
+  <button id="todayBtn" class="secondary">今日</button>
+
+  <!-- 出庫 -->
+  <label>出庫</label>
+  <div class="row">
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="shipD"></div>
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="shipC"></div>
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="shipS"></div>
+  </div>
+  <div class="unit-row"><div>台</div><div>C</div><div>枚</div></div>
+
+  <!-- 前半 -->
+  <label>前半</label>
+  <div class="row">
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="fD"></div>
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="fC"></div>
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="fS"></div>
+  </div>
+  <div class="unit-row"><div>台</div><div>C</div><div>枚</div></div>
+
+  <!-- 後半 -->
+  <label>後半</label>
+  <div class="row">
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="sD"></div>
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="sC"></div>
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="sS"></div>
+  </div>
+  <div class="unit-row"><div>台</div><div>C</div><div>枚</div></div>
+
+  <!-- 残 -->
+  <label>残</label>
+  <div class="row">
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="rD"></div>
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="rC"></div>
+    <div><input type="tel" inputmode="numeric" pattern="[0-9]*" id="rS"></div>
+  </div>
+  <div class="unit-row"><div>台</div><div>C</div><div>枚</div></div>
+
+  <!-- ボタン -->
+  <button id="calcBtn" class="secondary">計算だけする</button>
+  <button id="saveBtn" class="primary">この内容で保存</button>
+
+  <!-- サマリー -->
+  <div id="summary" class="summary"></div>
+  <div id="alert"></div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:15px;">履歴（最新10件）</h2>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>日付</th><th>出庫</th><th>前半</th><th>後半</th>
+          <th>残</th><th>持ち出し</th><th>総使用</th>
+        </tr>
+      </thead>
+      <tbody id="history"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const C_PER_D = 24;
+const S_PER_C = 20;
+const S_PER_D = 480;
+const STORAGE_KEY = "reitou-usage-plus-keypad-v1";
+const MAX = 10;
+
+const $=i=>document.getElementById(i);
+
+const shipD=$("shipD"), shipC=$("shipC"), shipS=$("shipS");
+const fD=$("fD"), fC=$("fC"), fS=$("fS");
+const sD=$("sD"), sC=$("sC"), sS=$("sS");
+const rD=$("rD"), rC=$("rC"), rS=$("rS");
+
+const dateInput=$("dateInput"), todayBtn=$("todayBtn");
+const calcBtn=$("calcBtn"), saveBtn=$("saveBtn");
+const summary=$("summary"), alertBox=$("alert"), history=$("history");
+
+const todayStr=()=>new Date().toISOString().slice(0,10);
+const toSheets=(d,c,s)=>(+d||0)*S_PER_D+(+c||0)*S_PER_C+(+s||0);
+const fromSheets=n=>{
+  let t=n; const d=Math.floor(t/S_PER_D);
+  t%=S_PER_D; const c=Math.floor(t/S_PER_C);
+  return {d,c,s:t%S_PER_C};
+};
+
+const calc=()=>{
+  const ship=toSheets(shipD.value,shipC.value,shipS.value);
+  const f=toSheets(fD.value,fC.value,fS.value);
+  const s=toSheets(sD.value,sC.value,sS.value);
+  const r=toSheets(rD.value,rC.value,rS.value);
+  return {date:dateInput.value,ship,f,s,r,use:ship-r,carry:ship-f-s-r};
+};
+
+function validate(v){
+  const errs=[];
+  if(v.ship>0 && v.f+v.s+v.r>v.ship) errs.push("前半+後半+残が出庫を超えています");
+  if(v.use<0) errs.push("総使用がマイナス");
+  if(v.carry<0) errs.push("持ち出しがマイナス");
+  alertBox.innerHTML = errs.length ? `<div class="alert">${errs.join("<br>")}</div>` : "";
+  saveBtn.disabled = errs.length>0;
+}
+
+function render(){
+  const v=calc();
+  const u=fromSheets(v.use), c=fromSheets(v.carry);
+  const sh=fromSheets(v.ship), fh=fromSheets(v.f), sh2=fromSheets(v.s), rh=fromSheets(v.r);
+
+  summary.innerHTML=`
+    <div class="summary-line">出庫 <span>${sh.d}台${sh.c}C${sh.s}枚（${v.ship}枚）</span></div>
+    <div class="summary-line">前半 <span>${fh.d}台${fh.c}C${fh.s}枚（${v.f}枚）</span></div>
+    <div class="summary-line">後半 <span>${sh2.d}台${sh2.c}C${sh2.s}枚（${v.s}枚）</span></div>
+    <div class="summary-line">残 <span>${rh.d}台${rh.c}C${rh.s}枚（${v.r}枚）</span></div>
+    <div class="summary-carry">持ち出し <span>${c.d}台${c.c}C${c.s}枚（${v.carry}枚）</span></div>
+    <div class="summary-total">総使用 <span>${u.d}台${u.c}C${u.s}枚（${v.use}枚）</span></div>
+  `;
+  validate(v);
+}
+
+function load(){
+  return JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");
+}
+
+function save(){
+  let list=load().filter(x=>x.date!==dateInput.value);
+  list.push(calc());
+  list.sort((a,b)=>a.date.localeCompare(b.date));
+  while(list.length>MAX) list.shift();
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(list));
+  renderHistory();
+}
+
+function renderHistory(){
+  const list=load();
+  history.innerHTML="";
+  const today=todayStr();
+  list.forEach(x=>{
+    const tr=document.createElement("tr");
+    if(x.date===today) tr.className="today-row";
+    const u=fromSheets(x.use), c=fromSheets(x.carry);
+    tr.innerHTML=`
+      <td>${x.date}</td>
+      <td>${x.ship}</td>
+      <td>${x.f}</td>
+      <td>${x.s}</td>
+      <td>${x.r}</td>
+      <td>${c.d}台${c.c}C${c.s}枚</td>
+      <td class="total-col">${u.d}台${u.c}C${u.s}枚</td>
+    `;
+    history.appendChild(tr);
+  });
+}
+
+todayBtn.onclick=()=>{ dateInput.value=todayStr(); };
+calcBtn.onclick=()=>{ render(); };
+saveBtn.onclick=()=>{ render(); save(); };
+
+dateInput.value=todayStr();
+renderHistory();
+render();
+</script>
+</body>
+</html>
